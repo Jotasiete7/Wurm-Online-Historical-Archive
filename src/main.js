@@ -639,10 +639,15 @@ function setupUpload() {
         const fragments = await processLogSplitting(originalText);
         if (fragments.length === 0) continue;
 
-        // 2. Upload Original (as source artifact)
-        const originalKey = `source/${sourceHash}.txt`;
-        const { error: storageError } = await supabase.storage.from('logs-archive').upload(originalKey, file);
-        // Ignore error if original already exists
+        // 2. Upload Original (only if this exact source file was never archived before, avoiding 400 Duplicate logs)
+        const { count: existingSourceCount } = await supabase
+          .from('raw_logs')
+          .select('id', { count: 'exact', head: true })
+          .eq('source_sha256', sourceHash);
+        if (!existingSourceCount) {
+          const originalKey = `source/${sourceHash}.txt`;
+          await supabase.storage.from('logs-archive').upload(originalKey, file);
+        }
 
         // 3. Process Fragments
         for (const frag of fragments) {
