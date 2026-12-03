@@ -18,8 +18,8 @@ CREATE TABLE raw_logs (
   log_type          TEXT NOT NULL DEFAULT 'trade' 
                     CHECK (log_type IN ('trade', 'ptgl', 'village', 'pm', 'unknown')),
   
-  corpus            TEXT CHECK (corpus IN ('NFI', 'SFI', 'unknown')),
-  observed_servers  TEXT[], -- Array of server strings found in file (e.g., {'Har', 'Cad'})
+  corpus            TEXT CHECK (corpus IN ('NFI', 'SFI', 'JACKAL', 'unknown')),
+  observed_servers  TEXT[], -- Array of server strings found in file (e.g., {'Har', 'Cad', 'Jac'})
   
   created_at        TIMESTAMPTZ DEFAULT now(), -- Record initialization
   uploaded_at       TIMESTAMPTZ DEFAULT now(), -- Physical ingestion timestamp
@@ -53,7 +53,9 @@ CREATE TABLE raw_logs (
     OR
     (corpus = 'NFI' AND (period_year BETWEEN 2020 AND EXTRACT(YEAR FROM now()) + 1 OR period_year IS NULL))
     OR
-    (corpus = 'unknown' OR period_year IS NULL)
+    (corpus = 'JACKAL' AND (period_year BETWEEN 2025 AND EXTRACT(YEAR FROM now()) + 1 OR period_year IS NULL))
+    OR
+    (corpus = 'unknown' OR corpus IS NULL OR period_year IS NULL)
   )
 );
 

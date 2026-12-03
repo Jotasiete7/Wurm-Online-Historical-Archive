@@ -4,12 +4,20 @@ import { supabase } from './lib/supabase'
 
 // Data State
 let currentLang = 'en';
-let ARCHIVE_DATA = { NFI: [], SFI: [] };
+let ARCHIVE_DATA = { NFI: [], SFI: [], JACKAL: [] };
 let ARCHIVE_BUNDLES = [];
 let SELECTED_MONTHS = new Set(); 
 
 const NFI_PREFIXES = new Set(['Har', 'Mel', 'Cad', 'Def']);
 const SFI_PREFIXES = new Set(['Ind', 'Del', 'Exo', 'Cel', 'Xan', 'Pri', 'Rel', 'Cha', 'Aff', 'Des', 'Ele', 'Ser']);
+const JACKAL_PREFIXES = new Set(['Jac']);
+
+function getClusterForPrefix(prefix) {
+  if (NFI_PREFIXES.has(prefix)) return 'NFI';
+  if (SFI_PREFIXES.has(prefix)) return 'SFI';
+  if (JACKAL_PREFIXES.has(prefix)) return 'JACKAL';
+  return null;
+}
 
 // Initialize UI
 document.addEventListener('DOMContentLoaded', () => {
@@ -136,11 +144,8 @@ async function getSHA256(text) {
 }
 
 function parseLogMetadata(filename) {
-  const parts = filename.split('.');
-  if (parts.length >= 3) {
-    const dateParts = parts[1].split('-');
-    if (dateParts.length >= 2) return { year: parseInt(dateParts[0]), month: parseInt(dateParts[1]) };
-  }
+  const m = filename.match(/(\d{4})-(\d{2})/);
+  if (m) return { year: parseInt(m[1], 10), month: parseInt(m[2], 10) };
   return { year: null, month: null };
 }
 
@@ -149,10 +154,12 @@ function scanTemporalCoverage(lines) {
   let currentDay = null;
   lines.forEach(line => {
     const startMatch = line.match(/Logging started (\d{4}-\d{2}-\d{2})/);
-    if (startMatch) { currentDay = startMatch[1]; if (!map[currentDay]) map[currentDay] = new Set(); }
-    if (currentDay) {
-      const timeMatch = line.match(/^\[(\d{2}):/);
-      if (timeMatch) map[currentDay].add(parseInt(timeMatch[1]));
+    if (startMatch) { currentDay = startMatch[1]; return; }
+    if (!currentDay || /^\[\d{2}:\d{2}:\d{2}\]\s*<System>/.test(line)) return;
+    const timeMatch = line.match(/^\[(\d{2}):/);
+    if (timeMatch) {
+      if (!map[currentDay]) map[currentDay] = new Set();
+      map[currentDay].add(parseInt(timeMatch[1], 10));
     }
   });
   const finalMap = {};
@@ -161,37 +168,67 @@ function scanTemporalCoverage(lines) {
 }
 
 async function processLogSplitting(text) {
-  const lines = text.split('\n');
-  const fragments = { NFI: [], SFI: [] };
-  const stats = { NFI: {}, SFI: {} };
-  
-  let currentDay = null;
-  // More robust regex to handle various spacing and characters
-  const prefixRegex = /<[^>]+>\s*\(([^)]+)\)/;
-  const systemMsgRegex = /^\[\d{2}:\d{2}:\d{2}\] <System>/;
+  const lines = text.split(/\r?\n/);
+  const fragments = { NFI: [], SFI: [], JACKAL: [] };
+  const stats = { NFI: {}, SFI: {}, JACKAL: {} };
+  const lastDayHeader = { NFI: null, SFI: null, JACKAL: null };
 
-  lines.forEach(line => {
-    const dayMatch = line.match(/Logging started (\d{4}-\d{2}-\d{2})/);
-    if (dayMatch) { currentDay = dayMatch[1]; return; }
-    if (!currentDay || !line.trim()) return;
+  let currentDay = null;
+  let pendingSystemLines = [];
+  let activeSessionCluster = null;
+
+  const prefixRegex = /^\[\d{2}:\d{2}:\d{2}\]\s*<[^>]+>\s*\(([A-Za-z]{3})\)/;
+  const systemMsgRegex = /^\[\d{2}:\d{2}:\d{2}\]\s*<System>(.*)$/;
+
+  const ensureDayHeader = (cluster, day) => {
+    if (lastDayHeader[cluster] !== day) {
+      fragments[cluster].push(`Logging started ${day}`);
+      lastDayHeader[cluster] = day;
+    }
+  };
+
+  lines.forEach(rawLine => {
+    const line = rawLine.trim();
+    if (!line) return;
+
+    const dayMatch = line.match(/^Logging started (\d{4}-\d{2}-\d{2})/);
+    if (dayMatch) {
+      currentDay = dayMatch[1];
+      pendingSystemLines = [];
+      activeSessionCluster = null;
+      return;
+    }
+    if (!currentDay) return;
+
+    const sysMatch = line.match(systemMsgRegex);
+    if (sysMatch) {
+      // Novo cabeçalho do canal Trade substitui qualquer sessão muda anterior (ex: salto rápido de portal)
+      if (sysMatch[1].includes('This is the Trade channel')) {
+        pendingSystemLines = [line];
+        activeSessionCluster = null;
+      } else if (activeSessionCluster) {
+        ensureDayHeader(activeSessionCluster, currentDay);
+        fragments[activeSessionCluster].push(line);
+      } else {
+        pendingSystemLines.push(line);
+      }
+      return;
+    }
 
     const match = line.match(prefixRegex);
-    const isSystem = line.match(systemMsgRegex);
-
     if (match) {
-      const prefix = match[1].substring(0, 3); // Take first 3 chars just in case (e.g. "Har")
-      const cluster = NFI_PREFIXES.has(prefix) ? 'NFI' : (SFI_PREFIXES.has(prefix) ? 'SFI' : null);
+      const prefix = match[1].charAt(0).toUpperCase() + match[1].slice(1, 3).toLowerCase();
+      const cluster = getClusterForPrefix(prefix);
       if (cluster) {
-        const header = `Logging started ${currentDay}`;
-        if (!fragments[cluster].includes(header)) fragments[cluster].push(header);
-        fragments[cluster].push(line.trim());
+        ensureDayHeader(cluster, currentDay);
+        if (pendingSystemLines.length > 0) {
+          fragments[cluster].push(...pendingSystemLines);
+          pendingSystemLines = [];
+        }
+        activeSessionCluster = cluster;
+        fragments[cluster].push(line);
         stats[cluster][prefix] = (stats[cluster][prefix] || 0) + 1;
       }
-    } else if (isSystem) {
-      ['NFI', 'SFI'].forEach(c => {
-        const header = `Logging started ${currentDay}`;
-        if (fragments[c].includes(header)) fragments[c].push(line.trim());
-      });
     }
   });
 
@@ -272,7 +309,7 @@ async function fetchCoverage() {
   try {
     const { data, error } = await supabase.from('raw_logs').select('period_year, period_month, cluster, temporal_map');
     if (error) throw error;
-    ARCHIVE_DATA = { NFI: [], SFI: [] };
+    ARCHIVE_DATA = { NFI: [], SFI: [], JACKAL: [] };
     data.forEach(log => {
       if (!log.period_year || !log.period_month || !log.cluster) return;
       let corpusArr = ARCHIVE_DATA[log.cluster];
@@ -461,26 +498,33 @@ function renderImpactStats(corpus) {
   document.getElementById('stat-servers').textContent = allServers.size.toLocaleString();
 
   // 2. Mission Coverage
-  const startYear = corpusKey === 'NFI' ? 2020 : 2009;
-  const startMonth = corpusKey === 'NFI' ? 1 : 7;
+  const corpusStartMap = {
+    NFI: { year: 2020, month: 1 },
+    SFI: { year: 2009, month: 7 },
+    JACKAL: { year: 2026, month: 10 }
+  };
+  const defaultStart = corpusStartMap[corpusKey] || { year: 2020, month: 1 };
   const now = new Date();
   const currentYear = now.getFullYear();
   const currentMonth = now.getMonth() + 1;
 
-  const totalPossibleMonths = (currentYear - startYear) * 12 + (currentMonth - startMonth) + 1;
-  const uniqueMonths = new Set(bundles.map(b => `${b.year}-${b.month}`));
-  const coveragePercent = Math.round((uniqueMonths.size / totalPossibleMonths) * 100);
-
-  document.getElementById('stat-coverage-value').textContent = `${coveragePercent}%`;
-  document.getElementById('stat-coverage-detail').textContent = `${uniqueMonths.size} ${t.mission_of} ${totalPossibleMonths} ${t.mission_months} ${t.mission_recovered}`;
-
-  // 3. Longest Gap
+  // 3. Longest Gap & Effective Start
   const currentMonthIndex = currentYear * 12 + currentMonth;
-  const startMonthIndex = corpusKey === 'NFI' ? (2020 * 12 + 1) : (2009 * 12 + 7);
-
   const monthIndices = bundles
     .map(b => b.year * 12 + b.month)
     .sort((a, b) => a - b);
+
+  let startMonthIndex = defaultStart.year * 12 + defaultStart.month;
+  if (monthIndices.length > 0 && monthIndices[0] < startMonthIndex) {
+    startMonthIndex = monthIndices[0];
+  }
+
+  const totalPossibleMonths = Math.max(1, currentMonthIndex - startMonthIndex + 1);
+  const uniqueMonths = new Set(bundles.map(b => `${b.year}-${b.month}`));
+  const coveragePercent = Math.min(100, Math.round((uniqueMonths.size / totalPossibleMonths) * 100));
+
+  document.getElementById('stat-coverage-value').textContent = `${coveragePercent}%`;
+  document.getElementById('stat-coverage-detail').textContent = `${uniqueMonths.size} ${t.mission_of} ${totalPossibleMonths} ${t.mission_months} ${t.mission_recovered}`;
 
   let maxGap = 0;
   let gapStartIdx = null;
@@ -606,31 +650,37 @@ function setupUpload() {
           const fragHash = await getSHA256(fragText);
           
           // Check for duplicate fragment
-          const { data: existing } = await supabase.from('raw_logs').select('id').eq('sha256', fragHash).single();
+          const { data: existing } = await supabase.from('raw_logs').select('id').eq('sha256', fragHash).maybeSingle();
           if (existing) continue;
 
           const fragKey = `fragments/${fragHash}.txt`;
           await supabase.storage.from('logs-archive').upload(fragKey, new Blob([fragText], { type: 'text/plain' }));
 
           const temporalMap = scanTemporalCoverage(frag.lines);
+          const firstDay = Object.keys(temporalMap).sort()[0];
+          const resolvedYear = year || (firstDay ? parseInt(firstDay.slice(0, 4), 10) : null);
+          const resolvedMonth = month || (firstDay ? parseInt(firstDay.slice(5, 7), 10) : null);
           
-          await supabase.from('raw_logs').insert({
+          const { error: insertError } = await supabase.from('raw_logs').insert({
             sha256: fragHash,
             filename: file.name,
+            corpus: frag.cluster,
             cluster: frag.cluster,
+            observed_servers: Object.keys(frag.stats),
             contributor_alias: contributor,
             browser_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
             storage_key: fragKey,
             byte_size: fragText.length,
             line_count: frag.lines.length,
-            period_year: year,
-            period_month: month,
+            period_year: resolvedYear,
+            period_month: resolvedMonth,
             temporal_map: temporalMap,
             detected_servers: frag.stats,
             source_sha256: sourceHash,
             first_line_raw: frag.lines[0]?.substring(0, 500),
             last_line_raw: frag.lines[frag.lines.length - 1]?.substring(0, 500)
           });
+          if (insertError) throw insertError;
           totalSuccess++;
         }
       } catch (err) { console.error(err); }
