@@ -37,8 +37,27 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 });
 
+async function fetchAllRawLogs(columns) {
+  const PAGE_SIZE = 1000;
+  const all = [];
+  let from = 0;
+  while (true) {
+    const { data, error } = await supabase
+      .from('raw_logs')
+      .select(columns)
+      .order('id', { ascending: true })
+      .range(from, from + PAGE_SIZE - 1);
+    if (error) throw error;
+    if (!data || data.length === 0) break;
+    all.push(...data);
+    if (data.length < PAGE_SIZE) break;
+    from += PAGE_SIZE;
+  }
+  return all;
+}
+
 async function refreshArchivalState() {
-  await Promise.all([fetchCoverage(), fetchArchiveBundles(), fetchRecentDiscoveries(), fetchContributors()]);
+  await Promise.all([fetchArchivalDataset(), fetchRecentDiscoveries()]);
   const activeCorpus = document.querySelector('.control-btn.active')?.dataset.corpus || 'nfi';
   renderImpactStats(activeCorpus);
 }
@@ -58,12 +77,48 @@ async function fetchRecentDiscoveries() {
   } catch (err) { console.error(err); }
 }
 
-async function fetchContributors() {
+async function fetchArchivalDataset() {
   try {
-    const { data, error } = await supabase.from('raw_logs').select('contributor_alias');
-    if (error) throw error;
-    const unique = Array.from(new Set(data.map(d => d.contributor_alias))).filter(n => n && n !== 'Anonymous');
-    CONTRIBUTORS = unique.sort();
+    const data = await fetchAllRawLogs('period_year, period_month, cluster, byte_size, line_count, temporal_map, detected_servers, contributor_alias');
+
+    // 1. Contributors
+    const uniqueContributors = Array.from(new Set(data.map(d => d.contributor_alias))).filter(n => n && n !== 'Anonymous');
+    CONTRIBUTORS = uniqueContributors.sort();
+
+    // 2. Coverage & Bundles in a single pass
+    ARCHIVE_DATA = { NFI: [], SFI: [], JACKAL: [] };
+    const bundleMap = {};
+
+    data.forEach(log => {
+      if (!log.period_year || !log.period_month || !log.cluster) return;
+
+      const corpusArr = ARCHIVE_DATA[log.cluster];
+      if (corpusArr) {
+        let yearEntry = corpusArr.find(y => y.year === log.period_year);
+        if (!yearEntry) { yearEntry = { year: log.period_year, months: {} }; corpusArr.push(yearEntry); }
+        if (!yearEntry.months[log.period_month]) yearEntry.months[log.period_month] = {};
+        const tMap = log.temporal_map || {};
+        Object.entries(tMap).forEach(([day, hours]) => {
+          if (!yearEntry.months[log.period_month][day]) yearEntry.months[log.period_month][day] = [];
+          yearEntry.months[log.period_month][day] = Array.from(new Set([...yearEntry.months[log.period_month][day], ...hours])).sort((a, b) => a - b);
+        });
+      }
+
+      const key = `${log.cluster}-${log.period_year}-${log.period_month}`;
+      if (!bundleMap[key]) {
+        bundleMap[key] = { corpus: log.cluster, year: log.period_year, month: log.period_month, files: 0, lines: 0, bytes: 0, daysActive: new Set(), servers: new Set() };
+      }
+      bundleMap[key].files++;
+      bundleMap[key].lines += (log.line_count || 0);
+      bundleMap[key].bytes += (log.byte_size || 0);
+      if (log.temporal_map) Object.keys(log.temporal_map).forEach(day => bundleMap[key].daysActive.add(day));
+      if (log.detected_servers) Object.keys(log.detected_servers).forEach(s => bundleMap[key].servers.add(s));
+    });
+
+    ARCHIVE_BUNDLES = Object.values(bundleMap).map(b => {
+      const days = new Date(b.year, b.month, 0).getDate();
+      return { ...b, coverage: Math.min(100, Math.round((b.daysActive.size / days) * 100)), size: formatSize(b.bytes) };
+    }).sort((a, b) => b.year - a.year || b.month - a.month);
   } catch (err) { console.error(err); }
 }
 
@@ -305,27 +360,6 @@ function renderCoverage(corpus) {
   });
 }
 
-async function fetchCoverage() {
-  try {
-    const { data, error } = await supabase.from('raw_logs').select('period_year, period_month, cluster, temporal_map');
-    if (error) throw error;
-    ARCHIVE_DATA = { NFI: [], SFI: [], JACKAL: [] };
-    data.forEach(log => {
-      if (!log.period_year || !log.period_month || !log.cluster) return;
-      let corpusArr = ARCHIVE_DATA[log.cluster];
-      if (!corpusArr) return;
-      let yearEntry = corpusArr.find(y => y.year === log.period_year);
-      if (!yearEntry) { yearEntry = { year: log.period_year, months: {} }; corpusArr.push(yearEntry); }
-      if (!yearEntry.months[log.period_month]) yearEntry.months[log.period_month] = {};
-      const map = log.temporal_map || {};
-      Object.entries(map).forEach(([day, hours]) => {
-        if (!yearEntry.months[log.period_month][day]) yearEntry.months[log.period_month][day] = [];
-        yearEntry.months[log.period_month][day] = Array.from(new Set([...yearEntry.months[log.period_month][day], ...hours])).sort((a,b) => a-b);
-      });
-    });
-  } catch (err) { console.error(err); }
-}
-
 function renderArchive() {
   const container = document.getElementById('archive-browser');
   if (!container) return;
@@ -436,28 +470,6 @@ async function handleBulkRestore(corpusKey, event) {
     btn.innerHTML = `<span>${t.restored}</span>`;
     setTimeout(() => { SELECTED_MONTHS.clear(); renderArchive(); }, 2000);
   } catch (err) { console.error(err); btn.innerHTML = original; btn.disabled = false; }
-}
-
-async function fetchArchiveBundles() {
-  try {
-    const { data, error } = await supabase.from('raw_logs').select('period_year, period_month, cluster, byte_size, line_count, temporal_map, detected_servers');
-    if (error) throw error;
-    const map = {};
-    data.forEach(log => {
-      if (!log.period_year || !log.period_month || !log.cluster) return;
-      const key = `${log.cluster}-${log.period_year}-${log.period_month}`;
-      if (!map[key]) map[key] = { corpus: log.cluster, year: log.period_year, month: log.period_month, files: 0, lines: 0, bytes: 0, daysActive: new Set(), servers: new Set() };
-      map[key].files++; 
-      map[key].lines += (log.line_count || 0); 
-      map[key].bytes += (log.byte_size || 0);
-      if (log.temporal_map) Object.keys(log.temporal_map).forEach(day => map[key].daysActive.add(day));
-      if (log.detected_servers) Object.keys(log.detected_servers).forEach(s => map[key].servers.add(s));
-    });
-    ARCHIVE_BUNDLES = Object.values(map).map(b => {
-      const days = new Date(b.year, b.month, 0).getDate();
-      return { ...b, coverage: Math.min(100, Math.round((b.daysActive.size / days) * 100)), size: formatSize(b.bytes) };
-    }).sort((a, b) => b.year - a.year || b.month - a.month);
-  } catch (err) { console.error(err); }
 }
 
 function formatSize(bytes) {
