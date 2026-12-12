@@ -42,9 +42,9 @@ body {
 .lang-switcher {
   display: flex;
   gap: 1rem;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   letter-spacing: 0.1em;
-  opacity: 0.5;
+  opacity: 0.85;
 }
 
 .lang-btn {
@@ -81,6 +81,37 @@ h1 {
   margin: 0 auto;
 }
 
+/* Connection Error Banner */
+.connection-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.5rem;
+  margin-bottom: 2rem;
+  background: rgba(180, 50, 50, 0.12);
+  border: 1px solid rgba(220, 80, 80, 0.45);
+  border-radius: 4px;
+  color: #f3b8b8;
+  font-size: 0.9rem;
+}
+
+.retry-btn {
+  background: transparent;
+  border: 1px solid rgba(220, 80, 80, 0.6);
+  color: #f3b8b8;
+  padding: 0.4rem 1rem;
+  font-family: var(--font-serif);
+  font-size: 0.75rem;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s ease;
+}
+
+.retry-btn:hover {
+  background: rgba(220, 80, 80, 0.2);
+}
+
 /* Upload Section */
 .upload-section { margin-bottom: 3rem; }
 
@@ -94,7 +125,25 @@ h1 {
   transition: all 0.3s ease;
 }
 
-.drop-zone:hover { border-color: var(--gold-muted); background: #1a1a1a; }
+.drop-zone:hover,
+.drop-zone.drag-over {
+  border-color: var(--gold-primary);
+  background: #1a1a1a;
+}
+
+.drop-zone.drag-over {
+  box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.2);
+}
+
+.upload-status {
+  margin-top: 1.25rem;
+  font-size: 0.85rem;
+}
+
+.upload-status .success { color: #7ed39a; }
+.upload-status .warning-text { color: #e6c068; }
+.upload-status .error-text { color: #f08a8a; }
+.upload-status .archival-meta { color: var(--text-secondary); }
 
 .drop-zone-icon {
   font-size: 3rem;
@@ -186,11 +235,18 @@ input {
   color: var(--text-primary);
   padding: 0.5rem;
   text-align: center;
-  outline: none;
   font-family: var(--font-serif);
   font-size: 0.9rem;
   width: 100%;
-  max-width: 300px;
+  max-width: 420px;
+}
+
+input:focus-visible,
+button:focus-visible,
+.drop-zone:focus-visible,
+.month-pill:focus-visible {
+  outline: 2px solid var(--gold-primary);
+  outline-offset: 3px;
 }
 
 /* Coverage - THE STICKS (A BOA) */
@@ -236,7 +292,8 @@ input {
 
 /* Timeline Sticks */
 .year-block { margin-bottom: 6rem; }
-.year-label { font-family: var(--font-serif); font-size: 2rem; margin-bottom: 2rem; opacity: 0.8; }
+.year-row + .year-row { margin-top: 3rem; }
+.year-label { font-family: var(--font-serif); font-size: 2rem; margin-bottom: 2rem; opacity: 0.9; }
 
 .year-label-flex {
   display: flex;
@@ -251,7 +308,7 @@ input {
   color: var(--gold-muted);
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  opacity: 0.6;
+  opacity: 0.9;
 }
 
 .months-container {
@@ -268,10 +325,11 @@ input {
 
 .month-label-small {
   font-family: var(--font-serif);
-  font-size: 0.7rem;
+  font-size: 0.72rem;
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  opacity: 0.4;
+  color: var(--text-secondary);
+  opacity: 0.85;
 }
 
 .month-header-flex {
@@ -281,9 +339,9 @@ input {
 }
 
 .month-percentage-small {
-  font-size: 0.6rem;
+  font-size: 0.68rem;
   font-family: var(--font-sans);
-  opacity: 0.3;
+  opacity: 0.75;
   color: var(--gold-primary);
 }
 
@@ -504,9 +562,10 @@ input {
 }
 
 footer {
-  padding: 6rem 0;
+  padding: 4rem 0;
   text-align: center;
-  opacity: 0.2;
+  color: var(--text-secondary);
+  opacity: 0.75;
   font-size: 0.8rem;
   letter-spacing: 0.1em;
   border-top: 1px solid var(--border-color);
@@ -533,8 +592,11 @@ footer {
   h1 { font-size: 1.8rem; }
   .months-container { grid-template-columns: 1fr 1fr; }
   .selection-months { grid-template-columns: repeat(2, 1fr); }
-  .top-nav { justify-content: center; }
+  .top-nav { justify-content: center; padding: 1.25rem 1rem 0.5rem; }
+  header { padding: 1.5rem 0 2rem; }
   .section-header { flex-direction: column; align-items: flex-start; gap: 1rem; }
+  .connection-error { flex-direction: column; align-items: flex-start; }
+  .modal-actions { flex-wrap: wrap; }
 }
 
 /* Modal */
@@ -602,6 +664,17 @@ footer {
   background: transparent;
   color: var(--text-secondary);
   border: 1px solid var(--border-color);
+}
+
+.modal-btn.ghost {
+  background: transparent;
+  color: var(--text-secondary);
+  border: 1px solid transparent;
+}
+
+.modal-btn.ghost:hover {
+  color: var(--text-primary);
+  border-color: var(--border-color);
 }
 
 .modal-btn:hover {
