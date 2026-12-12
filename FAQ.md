@@ -2,23 +2,36 @@
 
 ## 🕰️ Timezones & Temporal Integrity
 
-### How does the archive handle logs from different players in different timezones?
-The archive employs a **Universal Anchor & Context Preservation** strategy:
+### How does the archive handle logs from players in different timezones?
+The archive follows a **Universal Anchor & Context Preservation** approach:
 
-1.  **Universal Anchor (UTC):** All system metadata (ingestion dates, record creation) is stored in **UTC (GMT 0)**. This provides a single, immutable global timeline for the archive's internal operations.
-2.  **Context Preservation:** Wurm Online logs are generated using the player's local system time. To preserve the historical context of these timestamps, we capture the **Archaeologist's (Contributor's) Timezone** during the upload process. This acts as a metadata tag for future researchers.
-3.  **Adaptive Visualization:** When browsing the archive, the interface automatically translates data density and activity maps to your **local browser time**. This ensures that "peak activity" is viewed relative to your own experience.
-4.  **Archival Integrity:** During "Bulk Restore" (merging multiple files), we preserve the original raw text. We group data by day (`Logging started YYYY-MM-DD`) but maintain the original `[HH:MM:SS]` timestamps to ensure the historical record remains uncorrupted by modern interpretation.
+1. **Universal Anchor (UTC):** Ingestion timestamps and day-based coverage calculations use **UTC** so the global timeline is consistent and unaffected by daylight saving time (DST).
+2. **Context Preservation:** Wurm Online writes log timestamps (`[HH:MM:SS]`) in each player's local system clock. We record the contributor's `browser_timezone` as public metadata alongside the fragment so future researchers can interpret local timestamps accurately.
+3. **Faithful Restoration:** During **Bulk Restore**, fragments are merged by day (`Logging started YYYY-MM-DD`), deduplicating exact lines while sorting strictly by `[HH:MM:SS]` and **preserving the original relative order** of messages sent within the same second.
 
-## 🛡️ Privacy & Security
+## 📊 Coverage Metrics
+
+### How are Archive Coverage and Longest Gap calculated?
+Coverage and gaps are measured in **days** (not months) starting from each corpus's official launch date through today:
+
+- **NFI:** `2020-07-24` (Steam / Northern Freedom Isles launch)
+- **SFI:** `2009-07-01` (Independence / Southern Freedom Isles era)
+- **JACKAL:** `2026-10-20` (Jackal Round 2 launch)
+
+The yearly and monthly timeline percentages also clamp their denominators to each corpus's active date range, so newly launched corpora like **JACKAL** reflect true coverage from launch day rather than dividing by an empty calendar year.
+
+## 🛡️ Privacy & Public Records
 
 ### Are my private messages (PMs) archived?
-The current system identifies and categorizes logs by type. While the infrastructure is designed to handle various logs, the primary mission is the preservation of **world-level history** (Trade, Village, Global chats). Private logs are handled with the same immutability, but future interpretation layers will prioritize public historical records.
+**No.** The client-side splitter only extracts public Trade channel lines matching recognized cluster server prefixes (`NFI`, `SFI`, `JACKAL`) and their `<System>` channel headers. Private messages are ignored and never archived.
+
+### Are uploaded logs public?
+**Yes.** Wurm Online Trade chat is public in-game and written locally in `.txt` files on every online player's machine. Preserved fragments, original source files, and optional contributor aliases/timezones are intentionally public for community research and restoration.
 
 ### Can I delete a contribution?
-In line with our **Archival Philosophy**, contributions are immutable. Once a fragment is part of the ledger, it cannot be modified or deleted. This ensures the archive cannot be used as a tool for historical revisionism or surveillance evasion.
+In line with our **Archival Philosophy**, contributions are **append-only and immutable**. Once a fragment is recorded in the ledger, it cannot be modified or deleted by public clients.
 
 ## 📂 Data & Storage
 
-### How do you handle duplicate logs?
-We use **SHA-256 Hashing** on the client-side. Before any data is sent to our servers, the browser calculates a unique fingerprint of the file. If that fingerprint already exists in the archive, the contribution is acknowledged but not duplicated, preserving storage and ensuring data purity.
+### How are duplicate logs handled?
+We compute **SHA-256 hashes** directly in your browser before uploading. If a fragment's hash already exists in the archive, it is skipped automatically without creating duplicates.

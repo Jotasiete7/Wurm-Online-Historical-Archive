@@ -15,6 +15,9 @@ dist-ssr
 .env.*
 !.env.example
 
+# Local audit/test dumps
+audit_test/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

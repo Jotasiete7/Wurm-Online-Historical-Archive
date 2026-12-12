@@ -4,56 +4,67 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Wurm Archive — Historical Log Preservation</title>
-    <meta name="description" content="A community-driven initiative to preserve the collective history of Wurm Online logs." />
+    <title>Wurm Online Historical Archive — Trade Log Preservation</title>
+    <meta name="description" content="A community-driven immutable archive preserving Wurm Online Trade logs across NFI, SFI, and Jackal with day-by-day historical coverage and bulk restoration." />
+    <link rel="canonical" href="https://wurm-online-historical-archive.pages.dev/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Wurm Online Historical Archive" />
+    <meta property="og:title" content="Wurm Online Historical Archive — Trade Log Preservation" />
+    <meta property="og:description" content="Community-driven immutable archive of Wurm Online Trade logs (NFI, SFI, and Jackal) with day-by-day coverage tracking and bulk restoration." />
+    <meta property="og:url" content="https://wurm-online-historical-archive.pages.dev/" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="Wurm Online Historical Archive" />
+    <meta name="twitter:description" content="Preserving Wurm Online Trade logs across NFI, SFI, and Jackal. Fragment by fragment." />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
   </head>
   <body>
     <div id="app">
-      <nav class="top-nav container">
+      <nav class="top-nav container" aria-label="Language">
         <div class="lang-switcher">
-          <button class="lang-btn active" data-lang="en">EN</button>
-          <span class="sep">/</span>
-          <button class="lang-btn" data-lang="pt">PT</button>
+          <button type="button" class="lang-btn active" data-lang="en">EN</button>
+          <span class="sep" aria-hidden="true">/</span>
+          <button type="button" class="lang-btn" data-lang="pt">PT</button>
         </div>
       </nav>
 
       <header class="container">
-        <h1 data-i18n="mission_title">Preserving the <span class="accent">collective history</span> of Wurm Online.</h1>
-        <p class="mission-sub" data-i18n="mission_sub">A digital archive project dedicated to the archaeology of a virtual world.</p>
+        <h1 data-i18n="mission_title">Wurm Online Historical Archive</h1>
+        <p class="mission-sub" data-i18n="mission_sub">A community-driven archive of Wurm Online Trade logs. NFI, SFI, and Jackal. Fragment by fragment.</p>
       </header>
 
       <main class="container">
+        <div id="connection-error" class="connection-error" role="alert" style="display: none;"></div>
+
         <section class="upload-section">
-          <div id="drop-zone" class="drop-zone">
+          <div id="drop-zone" class="drop-zone" role="button" tabindex="0" aria-label="Upload Trade log files">
             <div class="drop-zone-content">
-              <div class="drop-zone-icon">⟎</div>
-              <h3 data-i18n="upload_title">Drag your Trade logs here</h3>
-              
+              <div class="drop-zone-icon" aria-hidden="true">⟎</div>
+              <h3 data-i18n="upload_title">Fragment Ingestion</h3>
+
               <div class="path-helper">
                 <p class="path-helper-label" data-i18n="path_helper_title">Where are my logs?</p>
                 <div class="path-options">
                   <div class="path-opt">
-                    <span data-i18n="path_standalone">Standalone:</span>
+                    <span data-i18n="path_standalone">Standalone Launcher</span>
                     <code>%LOCALAPPDATA%\Wurm Online\players\&lt;char&gt;\logs\</code>
                   </div>
                   <div class="path-opt">
-                    <span data-i18n="path_steam">Steam:</span>
+                    <span data-i18n="path_steam">Steam Version</span>
                     <code>...\Wurm Online\gamedata\players\&lt;char&gt;\logs\</code>
                   </div>
                 </div>
                 <p class="path-helper-tip" data-i18n="path_helper_tip">Look for _Trade logs</p>
               </div>
-              
+
               <div class="contributor-input">
-                <input type="text" id="credit-input" placeholder="Credit (Optional)" />
+                <input type="text" id="credit-input" maxlength="64" placeholder="Credit alias (Optional)" />
               </div>
 
-              <div id="upload-status" class="upload-status"></div>
+              <div id="upload-status" class="upload-status" aria-live="polite"></div>
             </div>
-            <input type="file" id="file-input" multiple style="display: none" />
+            <input type="file" id="file-input" accept=".txt,.log,text/plain" multiple style="display: none" />
           </div>
         </section>
 
@@ -70,7 +81,7 @@
               <div id="stat-gap-detail" class="stat-meta">--</div>
             </div>
           </div>
-          
+
           <div class="raw-stats">
             <div class="stat-item">
               <span id="stat-lines" class="stat-num">--</span>
@@ -94,10 +105,10 @@
         <section class="coverage-section">
           <div class="section-header">
             <h2 class="serif" data-i18n="historical_coverage">Historical Coverage</h2>
-            <div class="corpus-controls">
-              <button class="control-btn active" data-corpus="nfi">NFI</button>
-              <button class="control-btn" data-corpus="sfi">SFI</button>
-              <button class="control-btn" data-corpus="jackal">JACKAL</button>
+            <div class="corpus-controls" role="tablist" aria-label="Corpus">
+              <button type="button" class="control-btn active" data-corpus="nfi" role="tab" aria-selected="true">NFI</button>
+              <button type="button" class="control-btn" data-corpus="sfi" role="tab" aria-selected="false">SFI</button>
+              <button type="button" class="control-btn" data-corpus="jackal" role="tab" aria-selected="false">JACKAL</button>
             </div>
           </div>
           <div id="coverage-timeline" class="coverage-timeline"></div>
@@ -106,25 +117,25 @@
         <section class="archive-section">
           <h2 class="serif" data-i18n="browse_archive">Browse Archive</h2>
           <div id="archive-browser" class="archive-browser"></div>
-          
-          <div id="contributors-list" class="contributors-list">
-            <!-- Contributors will be injected here -->
-          </div>
+
+          <div id="contributors-list" class="contributors-list"></div>
         </section>
       </main>
 
       <footer class="container">
-        <p>&copy; 2024 Wurm Online Historical Archive. Independent Community Project.</p>
+        <p data-i18n="footer_copy">&copy; 2024–2026 Wurm Online Historical Archive. Independent Community Project.</p>
       </footer>
     </div>
-    <div id="alias-modal" class="modal-overlay" style="display: none;">
+
+    <div id="alias-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="alias-modal-title" style="display: none;">
       <div class="modal-content">
-        <h3 class="serif" data-i18n="modal_title">Identify the Archaeologist</h3>
+        <h3 id="alias-modal-title" class="serif" data-i18n="modal_title">Identify the Archaeologist</h3>
         <p class="archival-text" data-i18n="modal_desc">How should these fragments be credited in the Hall of Contributors?</p>
-        <input type="text" id="modal-alias-input" placeholder="Alias (e.g. Brutus)" />
+        <input type="text" id="modal-alias-input" maxlength="64" placeholder="Credit alias (Optional)" />
         <div class="modal-actions">
-          <button id="modal-anon-btn" class="modal-btn secondary" data-i18n="modal_anon">Stay Anonymous</button>
-          <button id="modal-confirm-btn" class="modal-btn primary" data-i18n="modal_confirm">Confirm Credit</button>
+          <button type="button" id="modal-cancel-btn" class="modal-btn ghost" data-i18n="modal_cancel">Cancel</button>
+          <button type="button" id="modal-anon-btn" class="modal-btn secondary" data-i18n="modal_anon">Stay Anonymous</button>
+          <button type="button" id="modal-confirm-btn" class="modal-btn primary" data-i18n="modal_confirm">Confirm Credit</button>
         </div>
       </div>
     </div>
