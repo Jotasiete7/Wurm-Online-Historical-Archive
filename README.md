@@ -1,55 +1,65 @@
 # Wurm Online Historical Archive — *Archaeology of a Virtual World*
 
+**Live Site:** https://wurm-online-historical-archive.pages.dev
+
 ## 📜 The Mission
 
 Wurm Online is a world of stories, but those stories are often lost to time. Player logs are the primary source of historical truth, yet they are scattered across thousands of local hard drives, vulnerable to deletion and hardware failure.
 
-The **Wurm Online Historical Archive** is a community-driven initiative dedicated to the immutable preservation of these records across **NFI**, **SFI**, and **Jackal**. We treat player logs not as mere data, but as **archaeological fragments** of a virtual civilization.
+The **Wurm Online Historical Archive** is a community-driven initiative dedicated to the immutable preservation of public Trade logs across **NFI**, **SFI**, and **JACKAL**. We treat player logs not as disposable data, but as **archaeological fragments** of a virtual civilization.
 
 ### Phase 0: Archival Preservation
-Our current focus is strictly on the **Preservation Layer**. We aim to secure raw historical material before it disappears forever. Interpretation and analytics will be addressed in future phases.
+Our current focus is strictly on the **Preservation Layer**—securing raw historical material before it disappears forever, with honest day-by-day coverage tracking and faithful bulk restoration.
 
 ---
 
-## 🏛️ Design Philosophy: *Digital Archaeology*
+## 🗺️ Covered Corpora & Launch Dates
 
-Unlike modern analytics dashboards or SaaS platforms, this archive is built with an **archival aesthetic** focused on trust, permanence, and calm.
+| Corpus | Launch Date | Server Prefixes |
+|---|---|---|
+| **NFI** (Northern Freedom Isles) | `2020-07-24` | `Har`, `Mel`, `Cad`, `Def` |
+| **SFI** (Southern Freedom Isles) | `2009-07-01` | `Ind`, `Del`, `Exo`, `Cel`, `Xan`, `Pri`, `Rel`, `Cha`, `Aff`, `Des`, `Ele`, `Ser` |
+| **JACKAL** (Jackal Round 2) | `2026-10-20` | `Jac` |
 
-### 1. Meaningful Absence
-The gaps in our "Historical Coverage" represent **lost history**. Coverage and gaps are measured in **days** from each corpus's launch date so the community has an honest view of what is preserved and what is still missing.
+---
 
-### 2. Fragmented Reconstruction
-Our visuals reflect the process of **reconstructing fragments**:
-- **Restoration Intensity**: Opacity and color intensity reflect hourly density per day.
-- **Faithful Merging**: Restored logs deduplicate identical lines while preserving original message order within the same second.
+## 🏛️ Key Capabilities
 
-### 3. Archival Trust
-- **No Accounts Required**: Historical contribution should be frictionless.
-- **Client-Side Integrity**: SHA-256 calculation in the browser ensures deduplication and data integrity.
-- **Public Records**: We preserve public Trade logs that are already written locally by every online player's client.
+- **Automatic Session-Aware Splitting**: Drag & drop raw `_Trade` logs; NFI, SFI, and JACKAL sessions are detected and split automatically in the browser.
+- **Honest Day-Based Coverage**: Archive Coverage and Longest Gap are calculated in **UTC days** from each corpus's official launch date.
+- **Faithful Bulk Restoration**: Reconstruct merged `.txt` logs across selected months/years with exact-line deduplication and stable timestamp sorting (preserving original order within the same second).
+- **Client-Side SHA-256 Deduplication**: Prevents duplicate storage uploads and database entries before sending data.
+- **Immutable Ledger & Hardened Storage**: Append-only PostgreSQL RLS policies (`UPDATE`/`DELETE` denied), strict schema constraints, and a `text/plain` (50 MB max) Storage bucket.
+- **Bilingual Interface**: Full English (`EN`) and Portuguese (`PT`) localization.
 
 ---
 
 ## 🛠️ Technology Stack
 
-- **Core**: Vanilla JavaScript & CSS (for longevity).
-- **Build & Test**: Vite + Vitest.
-- **Backend**: Supabase (PostgreSQL + Storage).
-- **Typeface**: Cinzel (Serif) & Inter (Sans-serif).
+- **Frontend**: Vanilla JavaScript (ES Modules) & CSS (`Cinzel` + `Inter`).
+- **Build & Tests**: Vite 8 + Vitest.
+- **Hosting**: Cloudflare Pages (with security headers & CSP via `public/_headers`).
+- **Backend**: Supabase (PostgreSQL 17 + Object Storage).
 
 ---
 
-## 🤝 How to Contribute
+## 🚀 Local Development
 
-1. **Locate your logs**: Find your local Wurm Online `_Trade` log files.
-2. **Drag & Drop**: Drag your logs into the vault on the homepage — clusters (**NFI**, **SFI**, **Jackal**) are detected and split automatically.
-3. **Preserve**: Your contribution becomes a permanent part of the collective history.
+```bash
+npm install
+cp .env.example .env   # Configure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY
+npm run dev            # Start local Vite dev server
+npm test               # Run Vitest unit tests
+npm run build          # Build production bundle
+```
 
 ---
 
-## 📖 Learn More
+## 📖 Documentation
 
-For technical details on how we handle timezones, privacy, and deduplication, check out our **[Frequently Asked Questions (FAQ)](FAQ.md)**.
+- **[Frequently Asked Questions (FAQ)](FAQ.md)** — Timezones, day-based coverage, privacy, and deduplication.
+- **[Contributing Guide](CONTRIBUTING.md)** — How to contribute logs or code.
+- **[Infrastructure Reference](INFRA.md)** — Supabase project details, Storage setup, and Keep-Alive RPC.
 
 ---
 
